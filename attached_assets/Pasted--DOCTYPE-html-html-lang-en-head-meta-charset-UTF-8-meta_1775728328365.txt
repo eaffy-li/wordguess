@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Word Duel</title>
+
+<style>
+body {
+  margin: 0;
+  font-family: sans-serif;
+  background: #ffd6e7;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  height: 100vh;
+  position: relative;
+}
+
+.top {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  margin-top: 10px;
+}
+
+.timer {
+  font-size: 36px;
+  font-weight: bold;
+  margin-bottom: 5px;
+}
+
+.score {
+  font-size: 22px;
+}
+
+#modeSelect { display:flex; flex-direction:column; align-items:center; justify-content:center; height:100vh; }
+#modeSelect button { margin:10px; padding:10px 20px; font-size:20px; cursor:pointer; }
+
+.container {
+  display: flex;
+  height: 100%;
+  width: 100%;
+}
+
+.player {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  margin-top: 20px;
+}
+
+.grid {
+  display: grid;
+  grid-template-rows: repeat(5, 60px);
+  gap: 10px;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: repeat(5, 60px);
+  gap: 10px;
+}
+
+.cell {
+  background: rgba(255,255,255,0.5);
+  font-size: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.correct { background: rgba(0,200,0,0.5); }
+.present { background: rgba(255,165,0,0.5); }
+.absent  { background: rgba(120,120,120,0.5); }
+
+.keyboard { margin-top: 20px; }
+.kb-row { display: flex; justify-content: center; margin: 5px; }
+.key { margin: 3px; padding: 10px; background: rgba(255,255,255,0.7); cursor: pointer; }
+.key.correct { background: rgba(0,200,0,0.7); }
+.key.present { background: rgba(255,165,0,0.7); }
+.key.absent { background: rgba(120,120,120,0.7); }
+
+.modal {
+  position: fixed;
+  top:0; left:0;
+  width:100%; height:100%;
+  background: rgba(0,0,0,0.5);
+  display:flex;
+  align-items:center;
+  justify-content:center;
+}
+
+.modal-box {
+  background:white;
+  color:black;
+  padding:20px;
+  text-align:center;
+  max-width:300px;
+}
+
+input { width:80px; font-size:18px; text-align:center; }
+</style>
+</head>
+<body>
+
+<div id="modeSelect">
+  <h2>选择模式</h2>
+  <button onclick="chooseMode('single')">单人模式</button>
+  <button onclick="chooseMode('multi')">双人模式</button>
+</div>
+
+<!-- 单人模式 -->
+<div id="singleMode" style="display:none; width:100%; height:100%; flex-direction:column; align-items:center; justify-content:flex-start;">
+  <div class="top">
+    <div class="timer">⏱ <span id="timeSingle">60</span></div>
+    <div class="score">Score: <span id="scoreSingle">0</span></div>
+  </div>
+  <div id="gridSingle" class="grid"></div>
+  <div id="keyboardSingle" class="keyboard"></div>
+</div>
+
+<!-- 双人模式 -->
+<div id="multiMode" style="display:none; width:100%; height:100%;">
+  <div class="top">
+    <div class="timer">⏱ <span id="timeMulti">60</span></div>
+    <div class="score">P1: <span id="score1">0</span> | P2: <span id="score2">0</span></div>
+  </div>
+  <div class="container">
+    <div class="player" id="player1"></div>
+    <div class="player" id="player2"></div>
+  </div>
+</div>
+
+<div id="matchModal" class="modal" style="display:none;">
+  <div class="modal-box">
+    <h3>输入5位数字匹配房间</h3>
+    <input id="roomCode" maxlength="5">
+    <button onclick="startMulti()">开始</button>
+  </div>
+</div>
+
+<div id="endMultiModal" class="modal" style="display:none;">
+  <div class="modal-box">
+    <h3 id="endMultiText"></h3>
+    <button onclick="newRoundMulti()">下一轮</button>
+  </div>
+</div>
+
+<script>
+const words = ["apple","grape","stone","chair","plant","light"];
+
+/* =================== 单人模式 =================== */
+let answerSingle = "";
+let gridSingle=[];
+let currentRowSingle=0, currentColSingle=0;
+let timerSingle, timeSingle=60;
+let scoreSingle=0;
+
+function chooseMode(mode){
+  document.getElementById("modeSelect").style.display="none";
+  if(mode==='single'){
+    document.getElementById("singleMode").style.display="flex";
+    startSingle();
+  } else {
+    document.getElementById("multiMode").style.display="flex";
+    document.getElementById("matchModal").style.display="flex";
+  }
+}
+
+function initGridSingle(){
+  const gridEl=document.getElementById("gridSingle"); gridEl.innerHTML=""; gridSingle=[];
+  for(let r=0;r<5;r++){
+    let row=[]; let rowEl=document.createElement("div"); rowEl.className="row";
+    for(let c=0;c<5;c++){ let cell=document.createElement("div"); cell.className="cell"; rowEl.appendChild(cell); row.push(cell); }
+    gridEl.appendChild(rowEl); gridSingle.push(row);
+  }
+}
+
+function initKeyboardSingle(){
+  const layout=["QWERTYUIOP","ASDFGHJKL","ZXCVBNM"]; const kb=document.getElementById("keyboardSingle"); kb.innerHTML="";
+  layout.forEach(r=>{ let rowEl=document.createElement("div"); rowEl.className="kb-row"; r.split("").forEach(l=>{ let key=document.createElement("div"); key.className="key"; key.innerText=l; key.onclick=()=>inputLetterSingle(l); rowEl.appendChild(key); }); kb.appendChild(rowEl); });
+  let ctrl=document.createElement("div"); ctrl.className="kb-row";
+  let enter=document.createElement("div"); enter.className="key"; enter.innerText="ENTER"; enter.onclick=submitSingle;
+  let del=document.createElement("div"); del.className="key"; del.innerText="DEL"; del.onclick=deleteLetterSingle;
+  ctrl.appendChild(enter); ctrl.appendChild(del); kb.appendChild(ctrl);
+}
+
+function inputLetterSingle(l){ if(currentColSingle<5){ gridSingle[currentRowSingle][currentColSingle].innerText=l; currentColSingle++; } }
+function deleteLetterSingle(){ if(currentColSingle>0){ currentColSingle--; gridSingle[currentRowSingle][currentColSingle].innerText=""; } }
+function submitSingle(){
+  if(currentColSingle!==5) return;
+  let guess = gridSingle[currentRowSingle].map(c=>c.innerText).join("").toLowerCase();
+  if(!words.includes(guess)){ alert("不是单词"); return; }
+  checkSingle(guess); timeSingle=60; document.getElementById("timeSingle").innerText=timeSingle;
+  if(guess===answerSingle){ scoreSingle++; document.getElementById("scoreSingle").innerText=scoreSingle; alert("猜对啦！答案是 "+answerSingle); newGameSingle(); return; }
+  currentRowSingle++; currentColSingle=0;
+  if(currentRowSingle===5){ alert("失败！答案是 "+answerSingle); newGameSingle(); }
+}
+function checkSingle(guess){
+  for(let i=0;i<5;i++){ let cell=gridSingle[currentRowSingle][i]; let l=guess[i].toUpperCase();
+    if(guess[i]===answerSingle[i]) cell.classList.add("correct");
+    else if(answerSingle.includes(guess[i])) cell.classList.add("present");
+    else { cell.classList.add("absent"); updateKeyboardSingle(l); }
+  }
+}
+function updateKeyboardSingle(l){ document.querySelectorAll("#keyboardSingle .key").forEach(k=>{ if(k.innerText===l) k.classList.add("absent"); }); }
+function startTimerSingle(){ clearInterval(timerSingle); timeSingle=60; document.getElementById("timeSingle").innerText=timeSingle; timerSingle=setInterval(()=>{
+  timeSingle--; document.getElementById("timeSingle").innerText=timeSingle;
+  if(timeSingle===0){ currentRowSingle++; currentColSingle=0; timeSingle=60; if(currentRowSingle===5){ alert("时间到！答案是 "+answerSingle); newGameSingle(); } }
+},1000);}
+function newGameSingle(){ answerSingle = words[Math.floor(Math.random()*words.length)]; currentRowSingle=0; currentColSingle=0; initGridSingle(); initKeyboardSingle(); startTimerSingle(); }
+function startSingle(){ newGameSingle(); }
+
+/* =================== 双人在线模式 =================== */
+
+let ws;
+let roomId = "";
+let playerIndex = 0; // 0 或 1
+
+function startMulti(){
+  roomId = document.getElementById("roomCode").value;
+  if(roomId.length!==5){ alert("请输入5位房间号"); return; }
+
+  document.getElementById("matchModal").style.display="none";
+
+  ws = new WebSocket("ws://localhost:8080");
+
+  ws.onopen = ()=>{
+    ws.send(JSON.stringify({type:"join", room:roomId}));
+  };
+
+  ws.onmessage = (msg)=>{
+    let data = JSON.parse(msg.data);
+
+    if(data.type==="init"){
+      playerIndex = data.player;
+    }
+
+    if(data.type==="input"){
+      syncInput(data);
+    }
+
+    if(data.type==="submit"){
+      syncSubmit(data);
+    }
+
+    if(data.type==="newRound"){
+      newRoundMultiLocal(data.answer);
+    }
+
+    if(data.type==="end"){
+      showEndMulti(data.answer);
+    }
+  };
+
+  multiPlayers=[
+    createPlayer(document.getElementById("player1")),
+    createPlayer(document.getElementById("player2"))
+  ];
+}
+
+/* 输入同步 */
+function inputMulti(p,l){
+  if(p!==multiPlayers[playerIndex]) return;
+  if(p.col<5){
+    p.grid[p.row][p.col].innerText=l;
+    ws.send(JSON.stringify({type:"input", room:roomId, player:playerIndex, letter:l}));
+    p.col++;
+  }
+}
+
+/* 删除同步 */
+function deleteMulti(p){
+  if(p!==multiPlayers[playerIndex]) return;
+  if(p.col>0){
+    p.col--;
+    p.grid[p.row][p.col].innerText="";
+    ws.send(JSON.stringify({type:"delete", room:roomId, player:playerIndex}));
+  }
+}
+
+/* 提交 */
+function submitMulti(p){
+  if(p!==multiPlayers[playerIndex]) return;
+  if(p.col!==5) return;
+
+  let guess = p.grid[p.row].map(c=>c.innerText).join("").toLowerCase();
+  if(!words.includes(guess)){ alert("不是单词"); return; }
+
+  ws.send(JSON.stringify({
+    type:"submit",
+    room:roomId,
+    player:playerIndex,
+    guess:guess
+  }));
+}
+
+/* ===== 同步处理 ===== */
+
+function syncInput(data){
+  let p = multiPlayers[data.player];
+  if(p.col<5){
+    p.grid[p.row][p.col].innerText=data.letter;
+    p.col++;
+  }
+}
+
+function syncSubmit(data){
+  let p = multiPlayers[data.player];
+  let guess = data.guess;
+
+  judgeMulti(p,guess);
+
+  if(data.win){
+    showEndMulti(data.answer);
+    return;
+  }
+
+  p.row++;
+  p.col=0;
+}
+
+/* ===== 结束 ===== */
+
+function showEndMulti(answer){
+  document.getElementById("endMultiText").innerText="本轮结束！答案是 "+answer;
+  document.getElementById("endMultiModal").style.display="flex";
+}
+
+/* 下一轮 */
+function newRoundMulti(){
+  ws.send(JSON.stringify({type:"newRound", room:roomId}));
+}
+
+function newRoundMultiLocal(answer){
+  document.getElementById("endMultiModal").style.display="none";
+
+  multiPlayers.forEach(p=>{
+    p.grid.forEach(row=>row.forEach(c=>{
+      c.innerText="";
+      c.className="cell";
+    }));
+    p.row=0; p.col=0;
+    p.kbState={};
+    p.kb.querySelectorAll(".key").forEach(k=>{
+      k.className="key";
+    });
+  });
+}
+
+/* ===== 双人模式UI创建 ===== */
+
+function createPlayer(el){
+  let obj={el, grid:[], row:0, col:0, kbState:{}};
+
+  let gridEl=document.createElement("div");
+  gridEl.className="grid";
+
+  for(let r=0;r<5;r++){
+    let row=[];
+    let rowEl=document.createElement("div");
+    rowEl.className="row";
+
+    for(let c=0;c<5;c++){
+      let cell=document.createElement("div");
+      cell.className="cell";
+      rowEl.appendChild(cell);
+      row.push(cell);
+    }
+
+    gridEl.appendChild(rowEl);
+    obj.grid.push(row);
+  }
+
+  let kb=createKeyboardMulti(obj);
+
+  el.innerHTML="";
+  el.appendChild(gridEl);
+  el.appendChild(kb);
+
+  return obj;
+}
+
+function createKeyboardMulti(p){
+  const layout=["QWERTYUIOP","ASDFGHJKL","ZXCVBNM"];
+
+  let kb=document.createElement("div");
+  kb.className="keyboard";
+
+  layout.forEach(r=>{
+    let row=document.createElement("div");
+    row.className="kb-row";
+
+    r.split("").forEach(l=>{
+      let key=document.createElement("div");
+      key.className="key";
+      key.innerText=l;
+      key.onclick=()=>inputMulti(p,l);
+      row.appendChild(key);
+    });
+
+    kb.appendChild(row);
+  });
+
+  let ctrl=document.createElement("div");
+  ctrl.className="kb-row";
+
+  let enter=document.createElement("div");
+  enter.className="key";
+  enter.innerText="ENTER";
+  enter.onclick=()=>submitMulti(p);
+
+  let del=document.createElement("div");
+  del.className="key";
+  del.innerText="DEL";
+  del.onclick=()=>deleteMulti(p);
+
+  ctrl.appendChild(enter);
+  ctrl.appendChild(del);
+  kb.appendChild(ctrl);
+
+  p.kb=kb;
+  return kb;
+}
+
+/* ===== 判定（必须） ===== */
+
+function judgeMulti(p,guess){
+  for(let i=0;i<5;i++){
+    let cell=p.grid[p.row][i];
+    let l=guess[i].toUpperCase();
+
+    let state="absent";
+    if(guess[i]===answerMulti[i]) state="correct";
+    else if(answerMulti.includes(guess[i])) state="present";
+
+    cell.classList.add(state);
+
+    let prev=p.kbState[l];
+    if(!prev || (prev==="present" && state==="correct") || (prev==="absent" && state!=="absent")){
+      p.kbState[l]=state;
+    }
+  }
+
+  updateKeyboardMulti(p);
+}
+
+function updateKeyboardMulti(p){
+  p.kb.querySelectorAll(".key").forEach(k=>{
+    let l=k.innerText;
+    if(p.kbState[l]){
+      k.classList.remove("correct","present","absent");
+      k.classList.add(p.kbState[l]);
+    }
+  });
+}
+</script>
+</body>
+</html>
