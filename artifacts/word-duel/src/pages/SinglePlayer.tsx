@@ -125,7 +125,7 @@ export default function SinglePlayer({ onBack }: Props) {
     if (colRef.current !== 5) return;
 
     const guess = gridRef.current[rowRef.current].map((c) => c.letter).join("");
-    if (!WORDS.includes(guess)) {
+    if (!WORDS.has(guess)) {
       setMessage("不是有效的单词");
       setTimeout(() => setMessage(""), 1200);
       return;

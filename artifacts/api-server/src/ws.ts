@@ -1,8 +1,7 @@
 import { WebSocketServer, WebSocket } from "ws";
 import type { Server } from "http";
 import { logger } from "./lib/logger";
-
-const WORDS = ["apple", "grape", "stone", "chair", "plant", "light"];
+import { WORDS, randomWord as pickWord } from "./lib/words";
 
 type CellState = "correct" | "present" | "absent";
 
@@ -21,9 +20,6 @@ interface Room {
 
 const rooms = new Map<string, Room>();
 
-function randomWord(): string {
-  return WORDS[Math.floor(Math.random() * WORDS.length)];
-}
 
 function send(ws: WebSocket, data: object) {
   if (ws.readyState === WebSocket.OPEN) {
@@ -139,7 +135,7 @@ export function setupWebSocket(server: Server) {
             rooms.set(roomId, {
               players: [ws, null],
               playerCount: 1,
-              answer: randomWord(),
+              answer: pickWord(),
               currentRow: 0,
               submissions: [null, null],
               timerInterval: null,
@@ -179,7 +175,7 @@ export function setupWebSocket(server: Server) {
           if (room.submissions[playerIdx] !== null) return;
 
           const guess = String(data.guess).toLowerCase().trim();
-          if (guess.length !== 5 || !WORDS.includes(guess)) {
+          if (guess.length !== 5 || !WORDS.has(guess)) {
             send(ws, { type: "invalidWord" });
             return;
           }
@@ -200,7 +196,7 @@ export function setupWebSocket(server: Server) {
           room.newRoundVotes.add(playerIdx);
           if (room.newRoundVotes.size >= 2) {
             room.newRoundVotes.clear();
-            room.answer = randomWord();
+            room.answer = pickWord();
             room.currentRow = 0;
             room.gameActive = true;
             room.submissions = [null, null];

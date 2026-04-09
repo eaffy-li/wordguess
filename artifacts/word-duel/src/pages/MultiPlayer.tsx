@@ -294,7 +294,7 @@ export default function MultiPlayer({ onBack }: Props) {
       .map((c) => c.letter)
       .join("");
 
-    if (!WORDS.includes(guess)) {
+    if (!WORDS.has(guess)) {
       setStatusMsg("不是有效的单词");
       setTimeout(() => setStatusMsg((s) => (s === "不是有效的单词" ? "" : s)), 1200);
       return;
