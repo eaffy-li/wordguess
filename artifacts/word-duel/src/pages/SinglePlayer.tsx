@@ -169,6 +169,8 @@ export default function SinglePlayer({ onBack }: Props) {
 
     if (rowRef.current >= 5) {
       endGame("lost", ans);
+    } else {
+      setTimer(60);
     }
   }, [endGame]);
 
